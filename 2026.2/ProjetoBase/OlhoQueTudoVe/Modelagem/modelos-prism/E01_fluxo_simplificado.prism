@@ -1,0 +1,84 @@
+// OQTV - D06 E01: fluxo de uma transacao (DTMC)
+// Cada transicao representa 1 ms. Modelo abstrato sem filas nem escalonamento.
+dtmc
+
+const double p_espera   = 0.10;
+const double p_invalida = 0.10;
+const double p_baixo    = 0.60;
+const double p_medio    = 0.30;
+
+module transacao
+  // 0=t1, 1=t2, 2=t3, 3=t4, 4=t5, 5=t6, 6=t7, 7=fim
+  etapa : [0..7] init 0;
+  restante : [1..2] init 1;
+  // 0=baixo; 1=medio; 2=alto; 3=invalido
+  risco : [0..3] init 0;
+
+  // t1: geracao, 1 ms
+  [t1] etapa=0 ->
+    p_espera : true +
+    (1-p_espera) : (etapa'=1);
+
+  // t2: admissao (sempre admitida), 1 ms
+  [t2] etapa=1 ->
+    p_espera : true +
+    (1-p_espera) : (etapa'=2) & (restante'=2);
+
+  // t3: validacao, 2 ms
+  [t3] etapa=2 & restante=2 ->
+    p_espera : true +
+    (1-p_espera) : (restante'=1);
+
+  [t3] etapa=2 & restante=1 ->
+    p_espera : true +
+    (1-p_espera)*p_invalida : (etapa'=5) & (risco'=3) +
+    (1-p_espera)*(1-p_invalida) : (etapa'=3) & (restante'=2);
+
+  // t4: historico, 2 ms
+  [t4] etapa=3 & restante=2 ->
+    p_espera : true +
+    (1-p_espera) : (restante'=1);
+
+  [t4] etapa=3 & restante=1 ->
+    p_espera : true +
+    (1-p_espera) : (etapa'=4) & (restante'=2);
+
+  // t5: classificacao, 2 ms
+  [t5] etapa=4 & restante=2 ->
+    p_espera : true +
+    (1-p_espera) : (restante'=1);
+
+  [t5] etapa=4 & restante=1 ->
+    p_espera : true +
+    (1-p_espera)*p_baixo : (etapa'=5) & (risco'=0) +
+    (1-p_espera)*p_medio : (etapa'=5) & (risco'=1) +
+    (1-p_espera)*(1-p_baixo-p_medio) : (etapa'=5) & (risco'=2);
+
+  // t6: decisao, 1 ms
+  [t6] etapa=5 & (risco=0 | risco=3) ->
+    p_espera : true +
+    (1-p_espera) : (etapa'=7);
+
+  [t6] etapa=5 & (risco=1 | risco=2) ->
+    p_espera : true +
+    (1-p_espera) : (etapa'=6);
+
+  // t7: alerta, 1 ms
+  [t7] etapa=6 ->
+    p_espera : true +
+    (1-p_espera) : (etapa'=7);
+
+  [fim] etapa=7 -> true;
+endmodule
+
+// O resultado ocorre ao final de t6, inclusive quando t7 ainda vai executar.
+label "resultado" = etapa>=6;
+label "fim" = etapa=7;
+label "alerta_pendente" = etapa=6;
+label "alerta_emitido" = etapa=7 & (risco=1 | risco=2);
+label "aprovada" = etapa=7 & risco=0;
+label "rejeitada" = etapa=7 & (risco=2 | risco=3);
+
+rewards "tempo_resultado_ms"
+  etapa<6 : 1;
+endrewards

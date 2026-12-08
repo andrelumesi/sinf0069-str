@@ -1,0 +1,15 @@
+// OQTV - D06 E01 - propriedades para E01_fluxo_simplificado.prism
+// Cada passo da DTMC representa 1 ms.
+
+// 1. Probabilidade de a transacao ser aprovada.
+P=? [ F "aprovada" ]
+
+// 2. Probabilidade de RT01 ser atendido: resultado de t6 em ate 20 ms.
+P=? [ F<=20 "resultado" ]
+
+// 3. Probabilidade de RT05 ser atendido: alerta concluido em ate 5 ms
+//    A CONTAR DA ENTRADA EM t7 (etapa=6), nao do inicio da transacao.
+filter(min, P=? [ F<=5 "alerta_emitido" ], "alerta_pendente")
+
+// 4. Tempo medio esperado, em ms, ate a conclusao de t6.
+R{"tempo_resultado_ms"}=? [ F "resultado" ]
